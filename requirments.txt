@@ -1,5 +1,2 @@
 gradio
 edge-tts
-torch
-torchaudio
-chatterbox-tts
