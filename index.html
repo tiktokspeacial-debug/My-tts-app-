@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Desi Battle Royale 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1220; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
+    #hud {
+      position: fixed; top: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      z-index: 10; pointer-events: none; color: #fff; font-weight: 700; font-size: 14px;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.18);
+      padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(4px);
+    }
+    #hpBarWrap {
+      width: 130px; height: 14px; background: rgba(0,0,0,0.6);
+      border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.25);
+    }
+    #hpBar { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); transition: width 0.15s; }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 18px; height: 18px;
+      margin: -9px 0 0 -9px; border: 2px solid rgba(255,255,255,0.85);
+      border-radius: 50%; pointer-events: none; z-index: 9; display: none;
+    }
+    #crosshair::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+      margin: -2px 0 0 -2px; background: #facc15; border-radius: 50%;
+    }
+    #overlay {
+      position: fixed; inset: 0; background: rgba(7, 11, 25, 0.86);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      color: #fff; z-index: 30; text-align: center; padding: 24px;
+    }
+    #overlay h1 { font-size: 30px; color: #facc15; margin-bottom: 8px; }
+    #overlay p { font-size: 15px; color: #cbd5e1; margin-bottom: 18px; max-width: 320px; line-height: 1.5; }
+    .main-btn {
+      background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; border: none;
+      padding: 13px 30px; font-size: 17px; font-weight: 800; border-radius: 999px;
+      cursor: pointer; box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45);
+    }
+    #joyZone {
+      position: fixed; bottom: 22px; left: 20px; width: 120px; height: 120px;
+      border-radius: 50%; background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.25); z-index: 15; display: none;
+    }
+    #joyKnob {
+      position: absolute; top: 38px; left: 38px; width: 44px; height: 44px;
+      border-radius: 50%; background: rgba(255,255,255,0.75); pointer-events: none;
+    }
+    #actionBtns {
+      position: fixed; bottom: 22px; right: 18px;
+      display: none; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 15;
+    }
+    .row-btns { display: flex; gap: 10px; }
+    .act-btn {
+      min-width: 68px; height: 56px; padding: 0 14px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.3); background: rgba(15, 23, 42, 0.72);
+      color: #fff; font-size: 14px; font-weight: 800;
+    }
+    .act-btn:active { transform: scale(0.95); }
+    #btnFire { background: rgba(239, 68, 68, 0.85); width: 78px; height: 78px; border-radius: 50%; font-size: 16px; }
+    #btnAction { background: rgba(34, 197, 94, 0.85); display: none; }
+    #btnJumpPlane {
+      position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: none;
+    }
+    #killFeed {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+      color: #fde047; font-size: 13px; font-weight: 700; z-index: 12; pointer-events: none;
+      text-shadow: 0 2px 6px #000;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud" style="display:none;">
+    <div class="pill">Alive: <span id="aliveTxt">30</span>/30 | Kills: <span id="killsTxt">0</span></div>
+    <div class="pill" style="display:flex;align-items:center;gap:8px;">
+      <span>HP <span id="hpTxt">200</span></span>
+      <div id="hpBarWrap"><div id="hpBar"></div></div>
+    </div>
+    <div class="pill" id="weaponTxt">Fists</div>
+  </div>
+
+  <div id="killFeed"></div>
+  <div id="crosshair"></div>
+
+  <div id="overlay">
+    <h1 id="ovTitle">LOBBY (30 PLAYERS)</h1>
+    <p id="ovDesc">Match shuru hone wala hai: <b id="lobbyTimer">20</b>s<br/>Airplane se jump karein, Guns aur Vehicles (Car, Truck, Auto, Tractor, Cycle) use karein!</p>
+    <button class="main-btn" id="ovBtn">START NOW</button>
+  </div>
+
+  <button class="main-btn" id="btnJumpPlane">JUMP FROM PLANE!</button>
+
+  <div id="joyZone"><div id="joyKnob"></div></div>
+  <div id="actionBtns">
+    <div class="row-btns">
+      <button class="act-btn" id="btnAction">SIT</button>
+      <button class="act-btn" id="btnJump">JUMP</button>
+    </div>
+    <button class="act-btn" id="btnFire">FIRE</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const hud = document.getElementById("hud");
+    const aliveTxt = document.getElementById("aliveTxt");
+    const killsTxt = document.getElementById("killsTxt");
+    const hpTxt = document.getElementById("hpTxt");
+    const hpBar = document.getElementById("hpBar");
+    const weaponTxt = document.getElementById("weaponTxt");
+    const killFeed = document.getElementById("killFeed");
+    const crosshair = document.getElementById("crosshair");
+    const overlay = document.getElementById("overlay");
+    const ovTitle = document.getElementById("ovTitle");
+    const ovDesc = document.getElementById("ovDesc");
+    const ovBtn = document.getElementById("ovBtn");
+    const btnJumpPlane = document.getElementById("btnJumpPlane");
+    const joyZone = document.getElementById("joyZone");
+    const joyKnob = document.getElementById("joyKnob");
+    const actionBtns = document.getElementById("actionBtns");
+    const btnAction = document.getElementById("btnAction");
+    const btnJump = document.getElementById("btnJump");
+    const btnFire = document.getElementById("btnFire");
+
+    // Three.js Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.Fog(0x7dd3fc, 55, 190);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 300);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 0.9);
+    sun.position.set(60, 110, 40);
+    scene.add(sun);
+
+    // Ground (240x240)
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 240),
+      new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // Lake (at z: -20 to 20, x: -120 to 120 — river/lake across map)
+    const lake = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 26),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.2 })
+    );
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.set(0, 0.04, 0);
+    scene.add(lake);
+
+    // Bridge over the Lake
+    const bridge = new THREE.Mesh(
+      new THREE.BoxGeometry(12, 0.6, 30),
+      new THREE.MeshStandardMaterial({ color: 0x78350f })
+    );
+    bridge.position.set(0, 0.28, 0);
+    scene.add(bridge);
+
+    // Buildings & Kacche Makan (Huts)
+    const colliders = [];
+    function addBuilding(x, z, w, h, d, color) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+      );
+      m.position.set(x, h / 2, z);
+      scene.add(m);
+      colliders.push({ x, z, hw: w / 2 + 0.6, hd: d / 2 + 0.6 });
+    }
+    function addHut(x, z) {
+      // Kaccha makan (mud wall + sloped roof)
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(6, 3.2, 6),
+        new THREE.MeshStandardMaterial({ color: 0xb45309 })
+      );
+      wall.position.set(x, 1.6, z);
+      scene.add(wall);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(5, 2.5, 4),
+        new THREE.MeshStandardMaterial({ color: 0xd97706 })
+      );
+      roof.position.set(x, 4.4, z);
+      roof.rotation.y = Math.PI / 4;
+      scene.add(roof);
+      colliders.push({ x, z, hw: 3.6, hd: 3.6 });
+    }
+
+    // Place Pakke Buildings
+    [[-45, -50, 12, 10, 12], [50, -55, 14, 14, 10], [-55, 48, 12, 12, 12], [45, 52, 16, 9, 12], [0, -75, 18, 12, 10]]
+      .forEach(([x, z, w, h, d]) => addBuilding(x, z, w, h, d, 0x94a3b8));
+    // Place Kacche Makan (Huts)
+    [[-25, -35], [28, -32], [-30, 34], [32, 30], [-75, -25], [75, 28], [15, 70], [-20, 75]]
+      .forEach(([x, z]) => addHut(x, z));
+
+    // Trees
+    for (let i = 0; i < 38; i++) {
+      const tx = (Math.random() - 0.5) * 210;
+      const tz = (Math.random() - 0.5) * 210;
+      if (Math.abs(tz) < 16) continue;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 3), new THREE.MeshStandardMaterial({ color: 0x713f12 }));
+      trunk.position.set(tx, 1.5, tz);
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.5, 7), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+      leaves.position.set(tx, 4.8, tz);
+      scene.add(trunk, leaves);
+    }
+
+    // Airplane
+    const plane = new THREE.Group();
+    const pBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+    const pWing = new THREE.Mesh(new THREE.BoxGeometry(16, 0.4, 3.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    plane.add(pBody, pWing);
+    scene.add(plane);
+
+    // Player Mesh
+    const player = new THREE.Group();
+    const pTorso = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+    pTorso.position.y = 1.2;
+    const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+    pHead.position.y = 2.3;
+    const pGunMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.9), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    pGunMesh.position.set(0.55, 1.4, -0.5);
+    pGunMesh.visible = false;
+    player.add(pTorso, pHead, pGunMesh);
+    scene.add(player);
+
+    // Vehicles (Car, Truck, Auto, Tractor, Cycle)
+    const vehicles = [];
+    function spawnVehicles() {
+      vehicles.forEach(v => scene.remove(v.mesh));
+      vehicles.length = 0;
+      const specs = [
+        { name: "Car", color: 0xef4444, w: 2.2, h: 1.3, d: 4.2, speed: 0.48, x: -12, z: -26 },
+        { name: "Truck", color: 0x3b82f6, w: 2.8, h: 2.2, d: 6.2, speed: 0.36, x: 18, z: -30 },
+        { name: "Auto", color: 0xfacc15, w: 1.7, h: 1.6, d: 2.8, speed: 0.42, x: -16, z: 26 },
+        { name: "Tractor", color: 0x16a34a, w: 2.2, h: 2.0, d: 3.6, speed: 0.32, x: 22, z: 28 },
+        { name: "Cycle", color: 0xf97316, w: 0.7, h: 1.1, d: 2.0, speed: 0.38, x: 4, z: -18 },
+      ];
+      specs.forEach(s => {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), new THREE.MeshStandardMaterial({ color: s.color }));
+        body.position.y = s.h / 2 + 0.3;
+        g.add(body);
+        g.position.set(s.x, 0, s.z);
+        scene.add(g);
+        vehicles.push({ ...s, mesh: g });
+      });
+    }
+
+    // Guns on Map
+    const guns = [];
+    function spawnGuns() {
+      guns.forEach(g => scene.remove(g.mesh));
+      guns.length = 0;
+      const types = [
+        { name: "AK-47", dmg: 34, rate: 160, color: 0xfacc15 },
+        { name: "Shotgun", dmg: 65, rate: 450, color: 0xf97316 },
+        { name: "SMG", dmg: 24, rate: 100, color: 0x38bdf8 }
+      ];
+      for (let i = 0; i < 18; i++) {
+        const t = types[i % types.length];
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 1.3), new THREE.MeshStandardMaterial({ color: t.color, emissive: t.color, emissiveIntensity: 0.4 }));
+        const x = (Math.random() - 0.5) * 160;
+        const z = (Math.random() - 0.5) * 160;
+        m.position.set(x, 0.6, z);
+        scene.add(m);
+        guns.push({ ...t, mesh: m, active: true });
+      }
+    }
+
+    // 29 AI Bots (200 HP each)
+    const bots = [];
+    function spawnBots() {
+      bots.forEach(b => scene.remove(b.mesh));
+      bots.length = 0;
+      for (let i = 0; i < 29; i++) {
+        const g = new THREE.Group();
+        const bBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.6), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        bBody.position.y = 1.2;
+        const bHead = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0xfca5a5 }));
+        bHead.position.y = 2.3;
+        g.add(bBody, bHead);
+        g.position.set((Math.random() - 0.5) * 170, 0, (Math.random() - 0.5) * 170);
+        scene.add(g);
+        bots.push({
+          id: i + 1, mesh: g, hp: 200, alive: true,
+          dir: Math.random() * Math.PI * 2, shootCd: 0
+        });
+      }
+    }
+
+    // Bullets
+    const bullets = [];
+    function fireBullet(origin, dirVec, isPlayer, dmg) {
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18),
+        new THREE.MeshBasicMaterial({ color: isPlayer ? 0xfacc15 : 0xf87171 })
+      );
+      b.position.copy(origin);
+      scene.add(b);
+      bullets.push({ mesh: b, vel: dirVec.clone().multiplyScalar(1.8), isPlayer, dmg, life: 55 });
+    }
+
+    // Game State
+    let phase = "lobby"; // lobby | plane | sky | ground | end
+    let lobbySec = 20;
+    let lobbyInterval = null;
+    let playerHp = 200;
+    let kills = 0;
+    let aliveCount = 30;
+    let currentWeapon = null; // null = Fists
+    let currentVehicle = null;
+    let lastShot = 0;
+    let yaw = 0, pitch = 0.25;
+    let vy = 0, onGround = true;
+
+    function showMsg(txt) {
+      killFeed.textContent = txt;
+      setTimeout(() => { if (killFeed.textContent === txt) killFeed.textContent = ""; }, 2200);
+    }
+
+    function updateHUD() {
+      aliveTxt.textContent = aliveCount;
+      killsTxt.textContent = kills;
+      hpTxt.textContent = Math.max(0, Math.ceil(playerHp));
+      hpBar.style.width = Math.max(0, (playerHp / 200) * 100) + "%";
+      weaponTxt.textContent = currentVehicle ? `${currentVehicle.name}` : (currentWeapon ? currentWeapon.name : "Fists");
+    }
+
+    function startLobby() {
+      phase = "lobby";
+      lobbySec = 20;
+      playerHp = 200;
+      kills = 0;
+      aliveCount = 30;
+      currentWeapon = null;
+      currentVehicle = null;
+      pGunMesh.visible = false;
+
+      spawnVehicles();
+      spawnGuns();
+      spawnBots();
+
+      hud.style.display = "none";
+      joyZone.style.display = "none";
+      actionBtns.style.display = "none";
+      crosshair.style.display = "none";
+      btnJumpPlane.style.display = "none";
+
+      ovTitle.textContent = "LOBBY (30 PLAYERS)";
+      ovDesc.innerHTML = 'Match shuru hone wala hai: <b id="lobbyTimer">20</b>s<br/>Airplane se jump karein, Guns aur Vehicles use karein!';
+      ovBtn.textContent = "START NOW";
+      overlay.style.display = "flex";
+
+      clearInterval(lobbyInterval);
+      lobbyInterval = setInterval(() => {
+        lobbySec--;
+        const t = document.getElementById("lobbyTimer");
+        if (t) t.textContent = lobbySec;
+        if (lobbySec <= 0) startPlane();
+      }, 1000);
+    }
+
+    function startPlane() {
+      clearInterval(lobbyInterval);
+      phase = "plane";
+      overlay.style.display = "none";
+      hud.style.display = "flex";
+      btnJumpPlane.style.display = "block";
+      plane.visible = true;
+      plane.position.set(0, 48, 105);
+      player.visible = false;
+      updateHUD();
+    }
+
+    function jumpFromPlane() {
+      if (phase !== "plane") return;
+      phase = "sky";
+      btnJumpPlane.style.display = "none";
+      player.visible = true;
+      player.position.set(plane.position.x, plane.position.y - 2, plane.position.z);
+      vy = 0;
+      onGround = false;
+      joyZone.style.display = "block";
+      actionBtns.style.display = "flex";
+      crosshair.style.display = "block";
+    }
+
+    btnJumpPlane.addEventListener("click", jumpFromPlane);
+    ovBtn.addEventListener("click", () => {
+      if (phase === "lobby") startPlane();
+      else startLobby();
+    });
+
+    // Mobile Multi-Touch Controls (Joystick + Camera Look)
+    let joyTouchId = null, lookTouchId = null;
+    let joyX = 0, joyY = 0;
+    let lastLookX = 0, lastLookY = 0;
+
+    joyZone.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoy(t);
+    }, { passive: false });
+
+    window.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          updateJoy(t);
+        } else if (t.identifier === lookTouchId) {
+          yaw -= (t.clientX - lastLookX) * 0.006;
+          pitch = Math.max(-0.4, Math.min(0.7, pitch + (t.clientY - lastLookY) * 0.005));
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchstart", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.target === renderer.domElement && lookTouchId === null) {
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    window.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null; joyX = 0; joyY = 0;
+          joyKnob.style.left = "38px"; joyKnob.style.top = "38px";
+        }
+        if (t.identifier === lookTouchId) lookTouchId = null;
+      }
+    });
+
+    function updateJoy(t) {
+      const r = joyZone.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let dx = t.clientX - cx, dy = t.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const max = 42;
+      if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+      joyKnob.style.left = (38 + dx) + "px";
+      joyKnob.style.top = (38 + dy) + "px";
+      joyX = dx / max;
+      joyY = dy / max;
+    }
+
+    // Buttons
+    btnJump.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (phase === "ground" && onGround && !currentVehicle) { vy = 0.28; onGround = false; }
+    });
+
+    let nearVehicle = null, nearGun = null;
+    btnAction.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (currentVehicle) {
+        currentVehicle = null;
+        player.visible = true;
+        player.position.x += 2.2;
+        updateHUD();
+      } else if (nearVehicle) {
+        currentVehicle = nearVehicle;
+        player.visible = false;
+        showMsg(`Driving ${currentVehicle.name}`);
+        updateHUD();
+      } else if (nearGun) {
+        currentWeapon = nearGun;
+        nearGun.active = false;
+        nearGun.mesh.visible = false;
+        pGunMesh.visible = true;
+        showMsg(`Picked ${currentWeapon.name}!`);
+        updateHUD();
+      }
+    });
+
+    btnFire.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (phase !== "ground" || currentVehicle) return;
+      const now = Date.now();
+      const rate = currentWeapon ? currentWeapon.rate : 350;
+      const dmg = currentWeapon ? currentWeapon.dmg : 20;
+      if (now - lastShot < rate) return;
+      lastShot = now;
+      const dir = new THREE.Vector3(-Math.sin(yaw), -pitch * 0.4, -Math.cos(yaw)).normalize();
+      const orig = player.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+      fireBullet(orig, dir, true, dmg);
+    });
+
+    function endGame(won) {
+      phase = "end";
+      joyZone.style.display = "none";
+      actionBtns.style.display = "none";
+      crosshair.style.display = "none";
+      ovTitle.textContent = won ? "WINNER! #1 / 30" : "OUT! ELIMINATED";
+      ovDesc.textContent = `Aapke Kills: ${kills} | Rank: #${won ? 1 : aliveCount}`;
+      ovBtn.textContent = "PLAY AGAIN";
+      overlay.style.display = "flex";
+    }
+
+    // Main Loop
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (phase === "plane") {
+        plane.position.z -= 0.45;
+        camera.position.set(plane.position.x, plane.position.y + 8, plane.position.z + 20);
+        camera.lookAt(plane.position);
+        if (plane.position.z < -105) jumpFromPlane();
+      }
+
+      if (phase === "sky" || phase === "ground") {
+        // Movement
+        const baseSpeed = currentVehicle ? currentVehicle.speed : 0.22;
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = new THREE.Vector3()
+          .addScaledVector(forward, -joyY * baseSpeed)
+          .addScaledVector(right, joyX * baseSpeed);
+
+        player.position.add(move);
+        player.position.x = Math.max(-115, Math.min(115, player.position.x));
+        player.position.z = Math.max(-115, Math.min(115, player.position.z));
+        player.rotation.y = yaw;
+
+        // Gravity / Landing
+        if (phase === "sky") {
+          player.position.y -= 0.35;
+          if (player.position.y <= 0) {
+            player.position.y = 0;
+            phase = "ground";
+            onGround = true;
+          }
+        } else if (!onGround) {
+          player.position.y += vy;
+          vy -= 0.015;
+          if (player.position.y <= 0) {
+            player.position.y = 0; vy = 0; onGround = true;
+          }
+        }
+
+        if (currentVehicle) {
+          currentVehicle.mesh.position.copy(player.position);
+          currentVehicle.mesh.rotation.y = yaw;
+        }
+
+        // Check Nearby Vehicle / Gun
+        nearVehicle = null; nearGun = null;
+        if (!currentVehicle) {
+          for (const v of vehicles) {
+            if (v.mesh.position.distanceTo(player.position) < 4.5) { nearVehicle = v; break; }
+          }
+          if (!nearVehicle) {
+            for (const g of guns) {
+              if (g.active && g.mesh.position.distanceTo(player.position) < 3.2) { nearGun = g; break; }
+            }
+          }
+        }
+        if (currentVehicle) { btnAction.style.display = "block"; btnAction.textContent = "EXIT"; }
+        else if (nearVehicle) { btnAction.style.display = "block"; btnAction.textContent = "SIT"; }
+        else if (nearGun) { btnAction.style.display = "block"; btnAction.textContent = "PICK"; }
+        else { btnAction.style.display = "none"; }
+
+        // Camera Follow
+        const camDist = currentVehicle ? 9.5 : 6.5;
+        const camH = currentVehicle ? 4.2 : 3.2;
+        camera.position.set(
+          player.position.x + Math.sin(yaw) * camDist,
+          player.position.y + camH + pitch * 4,
+          player.position.z + Math.cos(yaw) * camDist
+        );
+        camera.lookAt(player.position.x, player.position.y + 1.8, player.position.z);
+
+        // Bots AI
+        bots.forEach(b => {
+          if (!b.alive) return;
+          b.mesh.position.x += Math.sin(b.dir) * 0.08;
+          b.mesh.position.z += Math.cos(b.dir) * 0.08;
+          if (Math.random() < 0.015 || Math.abs(b.mesh.position.x) > 105 || Math.abs(b.mesh.position.z) > 105) {
+            b.dir += (Math.random() - 0.5) * 2.5;
+          }
+          const distToPlayer = b.mesh.position.distanceTo(player.position);
+          b.shootCd--;
+          if (phase === "ground" && distToPlayer < 28 && b.shootCd <= 0) {
+            b.shootCd = 65 + Math.floor(Math.random() * 40);
+            const aim = player.position.clone().sub(b.mesh.position).normalize();
+            fireBullet(b.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), aim, false, 12);
+          }
+        });
+
+        // Bullets Update
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const bl = bullets[i];
+          bl.mesh.position.add(bl.vel);
+          bl.life--;
+          let hit = false;
+
+          if (bl.isPlayer) {
+            for (const b of bots) {
+              if (b.alive && bl.mesh.position.distanceTo(b.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0))) < 1.35) {
+                b.hp -= bl.dmg;
+                hit = true;
+                if (b.hp <= 0) {
+                  b.alive = false;
+                  b.mesh.visible = false;
+                  kills++;
+                  aliveCount--;
+                  showMsg(`Eliminated Bot #${b.id}!`);
+                  updateHUD();
+                  if (aliveCount <= 1) endGame(true);
+                }
+                break;
+              }
+            }
+          } else if (phase === "ground") {
+            if (bl.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1.3, 0))) < 1.3) {
+              playerHp -= bl.dmg;
+              hit = true;
+              updateHUD();
+              if (playerHp <= 0) endGame(false);
+            }
+          }
+
+          if (hit || bl.life <= 0) {
+            scene.remove(bl.mesh);
+            bullets.splice(i, 1);
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    startLobby();
+    animate();
+  </script>
+</body>
+</html>
