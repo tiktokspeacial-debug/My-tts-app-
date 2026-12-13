@@ -6,20 +6,32 @@ import gradio as gr
 
 BUNTY_PRESET = "Bunty - Friendly & Fun (Free Hindi Male)"
 
+FALLBACK_VOICES = [
+    "hi-IN-MadhurNeural (Male)",
+    "hi-IN-SwaraNeural (Female)",
+    "en-IN-PrabhatNeural (Male)",
+    "en-IN-NeerjaNeural (Female)",
+    "en-US-GuyNeural (Male)",
+    "en-US-JennyNeural (Female)",
+]
+
 async def load_voices():
-    voices = await edge_tts.list_voices()
-    filtered = [
-        f"{v['ShortName']} ({v['Gender']})"
-        for v in voices
-        if v["Locale"].startswith(("hi-IN", "en-IN", "en-US"))
-    ]
-    hindi_males = [
-        v["ShortName"]
-        for v in voices
-        if v["Locale"].startswith("hi-IN") and v["Gender"] == "Male"
-    ]
-    default_male = hindi_males if hindi_males else "hi-IN-MadhurNeural"
-    return sorted(filtered), default_male
+    try:
+        voices = await edge_tts.list_voices()
+        filtered = [
+            f"{v['ShortName']} ({v['Gender']})"
+            for v in voices
+            if v["Locale"].startswith(("hi-IN", "en-IN", "en-US"))
+        ]
+        hindi_males = [
+            v["ShortName"]
+            for v in voices
+            if v["Locale"].startswith("hi-IN") and v["Gender"] == "Male"
+        ]
+        default_male = hindi_males[0] if hindi_males else "hi-IN-MadhurNeural"
+        return (sorted(filtered) if filtered else FALLBACK_VOICES), default_male
+    except Exception:
+        return FALLBACK_VOICES, "hi-IN-MadhurNeural"
 
 VOICE_LIST, DEFAULT_HI_MALE = asyncio.run(load_voices())
 DROPDOWN_CHOICES = [BUNTY_PRESET] + VOICE_LIST
@@ -32,7 +44,7 @@ async def text_to_speech(text, voice_label, rate, volume):
         voice_short_name = DEFAULT_HI_MALE
         effective_rate = int(rate) if rate != 0 else 10
     else:
-        voice_short_name = voice_label.split(" (")
+        voice_short_name = voice_label.split(" (")[0]
         effective_rate = int(rate)
 
     rate_str = f"{effective_rate:+d}%"
