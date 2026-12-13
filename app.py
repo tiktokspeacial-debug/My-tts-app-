@@ -18,7 +18,8 @@ async def load_voices():
         for v in voices
         if v["Locale"].startswith("hi-IN") and v["Gender"] == "Male"
     ]
-    return sorted(filtered), (hindi_males if hindi_males else None)
+    default_male = hindi_males if hindi_males else "hi-IN-MadhurNeural"
+    return sorted(filtered), default_male
 
 VOICE_LIST, DEFAULT_HI_MALE = asyncio.run(load_voices())
 DROPDOWN_CHOICES = [BUNTY_PRESET] + VOICE_LIST
@@ -28,10 +29,7 @@ async def text_to_speech(text, voice_label, rate, volume):
         return None
 
     if voice_label == BUNTY_PRESET:
-        if not DEFAULT_HI_MALE:
-            raise gr.Error("Hindi Male voice load nahi ho paayi, doosri voice chunein.")
         voice_short_name = DEFAULT_HI_MALE
-        # Friendly & energetic tone ke liye thodi tez speed
         effective_rate = int(rate) if rate != 0 else 10
     else:
         voice_short_name = voice_label.split(" (")
